@@ -5,6 +5,7 @@ files=(
    "debug.keystore"
    "Surveilance-playstore.json"
    "keystore.properties"
+   "../data/wagham-35.ged"
 )
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
