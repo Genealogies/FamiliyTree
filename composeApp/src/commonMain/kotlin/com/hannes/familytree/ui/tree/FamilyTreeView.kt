@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -129,6 +130,7 @@ fun LazyFamilyTree(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .wrapContentSize(Alignment.TopStart, unbounded = true)
                     .requiredSize(graphWidth, graphHeight)
                     .graphicsLayer(
                         scaleX = state.scale,

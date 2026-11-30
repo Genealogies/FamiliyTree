@@ -14,6 +14,8 @@ import org.junit.Test
 import com.hannes.familytree.members.*
 import com.hannes.familytree.ui.screens.MemberEditScreen
 import com.hannes.familytree.ui.screens.TreeEditScreen
+import com.hannes.familytree.gedcom.BundledGenealogy
+import com.hannes.familytree.gedcom.GedcomImporter
 
 class ScreenshotTest {
     @get:Rule
@@ -120,7 +122,6 @@ class ScreenshotTest {
     fun treeOtherText() = treeSection("Other Text Setting")
 
     private fun treeSection(section: String) {
-        val data = GenealogyData.screenshotData()
         paparazzi.snapshot {
             androidx.compose.material3.MaterialTheme {
                 TreeEditScreen(data.trees.single(), data, {}, {}, {}, section)
@@ -129,24 +130,13 @@ class ScreenshotTest {
     }
 
     private fun memberSection(section: String) {
-        val members = MemberData.initialMembers()
-        val member = members.first().copy(
-            name = MemberName(fullName = "Jane Doe"),
-            parents = listOf(ParentFamily(motherId = 2, fatherId = 3)),
-            spouses = listOf(SpouseFamily(spouseId = 4)),
-            events = listOf(MemberEvent("BAPM", date = "1951", place = "Berlin")),
-            phones = listOf("+49 1234"),
-            emails = listOf("jane@example.com"),
-            addresses = listOf("Berlin"),
-            notes = listOf(MemberNote("Family history", true)),
-            fields = listOf(MemberField("Occupation", "Teacher")),
-            additionalInfo = "Biography"
-        )
+        val members = data.members
+        val member = members.first { it.parents.isNotEmpty() && it.spouses.isNotEmpty() }
         paparazzi.snapshot {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
                 androidx.compose.material3.MaterialTheme {
                     MemberEditScreen(member, members, {}, {}, {}, section,
-                        groups = GenealogyData.screenshotData().groups)
+                        groups = data.groups)
                 }
             }
         }
@@ -158,9 +148,18 @@ class ScreenshotTest {
                 if (route == null) {
                     App(persistMembers = false)
                 } else {
-                    App(initialRoute = route, persistMembers = false)
+                    App(initialRoute = route, persistMembers = false, initialData = data)
                 }
             }
+        }
+    }
+
+    companion object {
+        val data: GenealogyData by lazy {
+            val content = requireNotNull(
+                ScreenshotTest::class.java.getResource("/${BundledGenealogy.FILE_NAME}")
+            ) { "Missing bundled GEDCOM test data" }.readText()
+            GedcomImporter.importGenealogy(content, BundledGenealogy.FAMILY_NAME)
         }
     }
 }

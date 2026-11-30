@@ -147,12 +147,6 @@ data class GenealogyData(
             return data
         }
 
-        fun screenshotData() = GenealogyData(
-            members = MemberData.initialMembers(),
-            groups = listOf(FamilyGroup(1, "Family Group #1", "family-group-1")),
-            trees = listOf(Tree(1, "Tree #1", familyGroupId = 1))
-        )
-
         private fun slugFor(name: String): String =
             name.trim().lowercase().map { if (it.isLetterOrDigit()) it else '-' }
                 .joinToString("").replace(Regex("-+"), "-").trim('-')
@@ -160,6 +154,12 @@ data class GenealogyData(
 }
 
 fun MemberStorage.loadGenealogy(): GenealogyData = read()?.let(GenealogyData::decode) ?: GenealogyData()
+
+suspend fun MemberStorage.loadOrImportGenealogy(importData: suspend () -> GenealogyData): GenealogyData {
+    val saved = read()
+    if (saved != null) return GenealogyData.decode(saved)
+    return importData().also { saveGenealogy(it) }
+}
 
 fun MemberStorage.saveGenealogy(data: GenealogyData) {
     data.validate()

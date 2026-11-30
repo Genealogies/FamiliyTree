@@ -1,6 +1,7 @@
 package com.hannes.familytree.members
 
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class GenealogyDataTest {
@@ -25,6 +26,41 @@ class GenealogyDataTest {
     @Test
     fun newInstallStartsWithEmptyListsNotFakeRecords() {
         assertEquals(GenealogyData(), TestStorage().loadGenealogy())
+    }
+
+    @Test
+    fun firstLaunchImportsAndPersistsGenealogyOnlyOnce() = runBlocking {
+        val storage = TestStorage()
+        assertEquals(data, storage.loadOrImportGenealogy { data })
+        assertEquals(data, storage.loadGenealogy())
+        assertEquals(data, storage.loadOrImportGenealogy { error("Must not reimport saved data") })
+    }
+
+    @Test
+    fun savedEmptyOrEditedGenealogyIsNotReplacedByBundledData() = runBlocking {
+        for (saved in listOf(GenealogyData(), data.deleteMember(3))) {
+            val storage = TestStorage(GenealogyData.encode(saved))
+            assertEquals(saved, storage.loadOrImportGenealogy { error("Must not import") })
+        }
+    }
+
+    @Test
+    fun corruptSavedDataIsNotOverwrittenByImport() = runBlocking {
+        val storage = TestStorage("broken json")
+        assertFails { storage.loadOrImportGenealogy { data } }
+        assertEquals("broken json", storage.content)
+    }
+
+    @Test
+    fun importAndPersistenceErrorsAreReportedWithoutSavingPartialData() = runBlocking {
+        val storage = TestStorage()
+        assertFailsWith<IllegalArgumentException> {
+            storage.loadOrImportGenealogy { throw IllegalArgumentException("Invalid GEDCOM") }
+        }
+        assertNull(storage.content)
+        storage.failWrites = true
+        assertFailsWith<IllegalStateException> { storage.loadOrImportGenealogy { data } }
+        assertNull(storage.content)
     }
 
     @Test

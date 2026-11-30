@@ -6,7 +6,12 @@ and iOS. The checks cover the initial light-mode state of each screen, not
 interaction flows, dark mode, or every device size. Add a screenshot case when
 adding a screen.
 
-New installations start with empty lists. Each tab supports adding, searching,
+On first launch, the app imports the bundled `data/wagham-35.ged` into editable
+members, a Wagham family group, and its default tree, then saves them locally.
+Existing saved data (including intentionally empty lists) is never replaced.
+The same file is packaged for Android and iOS via generated Compose resources;
+there is no network download or build-time conversion to genealogy records.
+Each tab supports adding, searching,
 sorting, editing, and deleting records, with family-group filters for members
 and trees. Member cards show ID, birth, parents, spouses, and family groups;
 group cards show name, slug, description, and member count; tree cards show
@@ -28,8 +33,7 @@ Unsaved changes require confirmation before leaving the editor.
 Gallery images are limited to 10 per member and 5 MB per image.
 Additional information is a multiline text field, not WordPress's rich-text
 editor. There is no WordPress server synchronization, media library, publishing
-workflow in this local editor. Imported GEDCOM
-trees remain separate from the local member list.
+workflow in this local editor.
 
 The Family Group editor follows the plugin's taxonomy form: name, slug,
 description, default tree, possible roots (members without parents), a
@@ -58,9 +62,11 @@ in normal app launches; the login screen remains available for screenshots.
 Import GED is available on each
 list and in Settings. A successful import opens Family Tree with the parsed data;
 an invalid file displays an error without replacing the existing tree.
-Android also captures each member and tree settings section. Screenshot runs
-use fixed sample data and bypass saved genealogy data for
-deterministic baselines.
+Manually imported GEDCOM trees remain separate from the local member list.
+Android also captures each member and tree settings section. Both platforms'
+screenshot runs import `data/wagham-35.ged` and bypass saved genealogy data for
+deterministic baselines. Android's section screenshots use a real imported member
+with parents and spouses rather than fabricated records.
 
 CI never records or accepts baselines automatically. A missing baseline or a
 visual difference fails the platform's job. Review the uploaded artifacts for

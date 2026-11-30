@@ -50,6 +50,32 @@ class GedcomImporterTest {
     }
 
     @Test
+    fun importsEditableMembersAndFamilyRelationships() {
+        val data = GedcomImporter.importGenealogy(sample, "Doe")
+        data.validate()
+        assertEquals(3, data.members.size)
+        val john = data.members.first { it.referenceId == "I1" }
+        val mary = data.members.first { it.referenceId == "I2" }
+        val child = data.members.first { it.referenceId == "I3" }
+        assertEquals("John Doe", john.displayName)
+        assertEquals("12 MAR 1950", john.births.single().date)
+        assertEquals(mary.id, john.spouses.single().spouseId)
+        assertEquals(john.id, mary.spouses.single().spouseId)
+        assertEquals(john.id, child.parents.single().fatherId)
+        assertEquals(mary.id, child.parents.single().motherId)
+        assertTrue(data.members.all { it.familyGroupIds == listOf(data.groups.single().id) })
+        assertEquals(data.trees.single().id, data.groups.single().defaultTreeId)
+        assertEquals("Doe Tree", data.trees.single().title)
+    }
+
+    @Test
+    fun editableImportRejectsEmptyGenealogy() {
+        assertFailsWith<IllegalArgumentException> {
+            GedcomImporter.importGenealogy("0 HEAD\n0 TRLR", "Empty")
+        }
+    }
+
+    @Test
     fun rejectsFilesWithoutPeople() {
         assertNull(GedcomImporter.import("0 HEAD\n0 TRLR", Density(1f)))
     }

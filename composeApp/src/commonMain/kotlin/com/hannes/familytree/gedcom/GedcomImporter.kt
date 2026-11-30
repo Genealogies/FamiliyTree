@@ -2,20 +2,116 @@ package com.hannes.familytree.gedcom
 
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.hannes.familytree.members.FamilyGroup
+import com.hannes.familytree.members.GenealogyData
+import com.hannes.familytree.members.Member
+import com.hannes.familytree.members.MemberEvent
+import com.hannes.familytree.members.MemberName
+import com.hannes.familytree.members.MemberNote
+import com.hannes.familytree.members.ParentFamily
+import com.hannes.familytree.members.SpouseFamily
+import com.hannes.familytree.members.Tree
 import com.hannes.familytree.ui.tree.FamilyGraph
 import com.hannes.familytree.ui.tree.LayoutEngine
 import com.hannes.familytree.ui.tree.Person
 import com.hannes.familytree.ui.tree.Union
 import org.folg.gedcom.model.Gedcom
+import org.folg.gedcom.model.EventFact
+import org.folg.gedcom.model.Name
 import org.folg.gedcom.parser.ModelParser
 
 object GedcomImporter {
+    fun importGenealogy(content: String, familyName: String): GenealogyData {
+        val gedcom = requireNotNull(ModelParser().parseGedcom(content.lineSequence())) {
+            "Could not parse GEDCOM data"
+        }
+        val people = gedcom.getPeople()
+        require(people.isNotEmpty()) { "GEDCOM contains no people" }
+        val ids = people.mapIndexed { index, person ->
+            requireNotNull(person.id) { "GEDCOM person has no reference ID" } to index + 1
+        }.toMap()
+        require(ids.size == people.size) { "Duplicate GEDCOM person IDs" }
+        val families = gedcom.getFamilies()
+        val members = people.map { person ->
+            val referenceId = requireNotNull(person.id)
+            val id = ids.getValue(referenceId)
+            val facts = person.getEventsFacts()
+            val parentFamilies = families.filter { family ->
+                family.getChildRefs().any { it?.ref == person.id } ||
+                    person.parentFamilyRefs.any { it?.ref == family.id }
+            }
+            val spouseFamilies = families.filter { family ->
+                (family._husbandRefs.orEmpty() + family._wifeRefs.orEmpty())
+                    .any { it?.ref == person.id } ||
+                    person.spouseFamilyRefs.any { it?.ref == family.id }
+            }
+            Member(
+                id = id,
+                referenceId = referenceId,
+                name = person.getNames().firstOrNull()?.toMemberName() ?: MemberName(),
+                gender = facts.firstOrNull { it.tag == "SEX" }?.value.orEmpty(),
+                births = facts.filter { it.tag == "BIRT" }.map { it.toMemberEvent() },
+                deaths = facts.filter { it.tag == "DEAT" }.map { it.toMemberEvent() },
+                events = facts.filter { it.tag !in setOf("SEX", "BIRT", "DEAT") }
+                    .map { it.toMemberEvent() },
+                parents = parentFamilies.map { family ->
+                    ParentFamily(
+                        motherId = family._wifeRefs.orEmpty().firstNotNullOfOrNull { ids[it?.ref] },
+                        fatherId = family._husbandRefs.orEmpty().firstNotNullOfOrNull { ids[it?.ref] },
+                        pedigree = person.parentFamilyRefs.firstOrNull { it?.ref == family.id }
+                            ?.relationshipType.orEmpty()
+                    )
+                },
+                spouses = spouseFamilies.flatMapIndexed { index, family ->
+                    (family._husbandRefs.orEmpty() + family._wifeRefs.orEmpty())
+                        .mapNotNull { ids[it?.ref] }.filter { it != id }.distinct()
+                        .map { SpouseFamily(it, index.toString(), family.getEventsFacts().map { event ->
+                            event.toMemberEvent()
+                        }) }
+                }.distinctBy { it.spouseId },
+                phones = listOfNotNull(person.phone?.takeIf { it.isNotBlank() }),
+                emails = listOfNotNull(person.email?.takeIf { it.isNotBlank() }),
+                notes = person.getAllNotes(gedcom).map { MemberNote(it.value.orEmpty()) },
+                familyGroupIds = listOf(1)
+            )
+        }
+        return GenealogyData(
+            members = members,
+            groups = listOf(FamilyGroup(1, familyName, defaultTreeId = 1)),
+            trees = listOf(Tree(1, "$familyName Tree", familyGroupId = 1))
+        ).let { it.saveGroup(it.groups.single()) }
+    }
+
+    private fun Name.toMemberName() = MemberName(
+        fullName = displayValue.replace("/", " ").trim().replace(Regex("\\s+"), " "),
+        prefix = prefix.orEmpty(),
+        suffix = suffix.orEmpty(),
+        givenName = given.orEmpty(),
+        nickname = nickname.orEmpty(),
+        surnamePrefix = surnamePrefix.orEmpty(),
+        surname = surname.orEmpty()
+    )
+
+    private fun EventFact.toMemberEvent() = MemberEvent(
+        tag = tag.orEmpty(),
+        asserted = value == "Y",
+        type = type.orEmpty(),
+        date = date.orEmpty(),
+        place = place.orEmpty()
+    )
+
     /** Parses GEDCOM [content] into a laid-out [FamilyGraph], or null if it has no data. */
     fun import(content: String, density: Density): FamilyGraph? {
         val gedcom = ModelParser().parseGedcom(content.lineSequence()) ?: return null
         val graph = mapToFamilyGraph(gedcom)
         if (graph.persons.isEmpty()) return null
-        LayoutEngine.calculateLayout(graph, with(density) { 150.dp.toPx() }, with(density) { 160.dp.toPx() })
+        LayoutEngine.calculateLayout(
+            graph,
+            xSpacing = with(density) { 150.dp.toPx() },
+            ySpacing = with(density) { 160.dp.toPx() },
+            nodeWidth = with(density) { 120.dp.toPx() },
+            nodeHeight = with(density) { 70.dp.toPx() }
+        )
         return graph
     }
 

@@ -46,15 +46,12 @@ object LayoutEngine {
 
         sortedRootIds.forEach { id ->
             if (id !in visited) {
-                // Check if this is a spouse of an already processed node
-                val person = graph.persons[id]
-                val spouseId = person?.spouseIds?.firstOrNull()
-
-                if (spouseId == null || spouseId !in visited) {
-                    val rootNode = buildTree(id, graph, visited)
-                    roots.add(rootNode)
-                }
+                roots.add(buildTree(id, graph, visited))
             }
+        }
+        // Additional spouses and disconnected/cyclic branches still need a position.
+        allIds.forEach { id ->
+            if (id !in visited) roots.add(buildTree(id, graph, visited))
         }
 
         // 2. Measure Subtrees (Bottom-Up)
@@ -87,7 +84,7 @@ object LayoutEngine {
         val person = graph.persons[personId]!!
 
         // Identify Spouse (Primary spouse for layout purposes)
-        val spouseId = person.spouseIds.firstOrNull()
+        val spouseId = person.spouseIds.firstOrNull { it in graph.persons && it !in visited }
         if (spouseId != null) visited.add(spouseId)
 
         val node = LayoutNode(personId, spouseId)
@@ -99,11 +96,12 @@ object LayoutEngine {
 
         val childrenIds = relevantUnions.flatMap { it.childrenIds }
             .distinct()
-            .filter { it !in visited } // Prevent cycles or double-placement
             .sortedBy { graph.persons[it]?.birthYear ?: 0 }
 
         childrenIds.forEach { childId ->
-            node.children.add(buildTree(childId, graph, visited))
+            if (childId !in visited) {
+                node.children.add(buildTree(childId, graph, visited))
+            }
         }
 
         return node

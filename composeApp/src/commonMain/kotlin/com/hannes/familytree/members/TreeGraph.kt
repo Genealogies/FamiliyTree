@@ -111,7 +111,13 @@ fun GenealogyData.treeGraph(tree: Tree, density: Density): FamilyGraph {
         }
     }
     val graph = FamilyGraph(persons, unions)
-    LayoutEngine.calculateLayout(graph, with(density) { 150.dp.toPx() }, with(density) { 160.dp.toPx() })
+    LayoutEngine.calculateLayout(
+        graph,
+        xSpacing = with(density) { 150.dp.toPx() },
+        ySpacing = with(density) { 160.dp.toPx() },
+        nodeWidth = with(density) { 120.dp.toPx() },
+        nodeHeight = with(density) { 70.dp.toPx() }
+    )
     if (TreeSettings.value(tree, "layout") == "hr") {
         graph.persons.values.forEach { person ->
             val x = person.x

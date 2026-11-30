@@ -12,16 +12,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.hannes.familytree.ui.tree.FamilyGraph
 import com.hannes.familytree.ui.tree.LazyFamilyTree
-import com.hannes.familytree.ui.tree.sampleFamilyGraph
+import com.hannes.familytree.members.GenealogyData
+import com.hannes.familytree.members.Tree
+import com.hannes.familytree.members.treeGraph
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FamilyTreeScreen(
     onBack: () -> Unit,
+    data: GenealogyData,
     importedGraph: FamilyGraph? = null
 ) {
     val density = LocalDensity.current
-    val graph = importedGraph ?: remember { sampleFamilyGraph(density) }
+    val graph = importedGraph ?: remember(data, density) {
+        data.treeGraph(data.trees.firstOrNull() ?: Tree(1, "Family Tree"), density)
+    }
 
     Scaffold(
         topBar = {

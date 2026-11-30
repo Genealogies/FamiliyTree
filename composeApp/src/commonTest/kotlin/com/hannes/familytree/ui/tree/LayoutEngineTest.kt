@@ -42,4 +42,34 @@ class LayoutEngineTest {
         assertEquals(0f, graph.width)
         assertEquals(0f, graph.height)
     }
+
+    @Test
+    fun placesAdditionalSpousesWithoutMovingAlreadyPlacedPeople() {
+        val first = Person("first", "First", spouseIds = mutableListOf("second", "third", "fourth"))
+        val second = Person("second", "Second", spouseIds = mutableListOf("first"))
+        val third = Person("third", "Third", spouseIds = mutableListOf("first"))
+        val fourth = Person("fourth", "Fourth", spouseIds = mutableListOf("first"))
+        val people = listOf(first, second, third, fourth)
+        val graph = FamilyGraph(people.associateBy { it.id }, emptyList())
+        LayoutEngine.calculateLayout(graph, 50f, 160f)
+        assertEquals(4, people.map { it.x to it.y }.distinct().size)
+        assertTrue(people.all { it.x >= 0f && it.y >= 0f })
+    }
+
+    @Test
+    fun placesRelatedSiblingsAndTheirDescendantsOnlyOnce() {
+        val parent = Person("parent", "Parent")
+        val first = Person("first", "First", spouseIds = mutableListOf("second"))
+        val second = Person("second", "Second", spouseIds = mutableListOf("first"))
+        val child = Person("child", "Child")
+        val people = listOf(parent, first, second, child)
+        val graph = FamilyGraph(people.associateBy { it.id }, listOf(
+            Union("parents", listOf("parent"), listOf("first", "second")),
+            Union("children", listOf("first", "second"), listOf("child"))
+        ))
+        LayoutEngine.calculateLayout(graph, 50f, 160f)
+        assertEquals(first.y, second.y)
+        assertTrue(child.y > first.y)
+        assertEquals(4, people.map { it.x to it.y }.distinct().size)
+    }
 }
