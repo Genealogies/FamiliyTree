@@ -42,6 +42,16 @@ def placeholder(path, size, message):
     image.save(path)
 
 
+def copy_paparazzi_failures(source, destination):
+    if not source.is_dir():
+        return
+    for diff in source.rglob("delta-*.png"):
+        actual = diff.with_name(diff.name.removeprefix("delta-"))
+        if actual.is_file():
+            shutil.copyfile(actual, destination / actual.name)
+            shutil.copyfile(diff, destination / diff.name)
+
+
 def prepare(base_ref, android_build, snapshots, ios_dir, output, head_ref="HEAD"):
     result_path = ios_dir / "result.json"
     result = json.loads(result_path.read_text())
@@ -58,8 +68,7 @@ def prepare(base_ref, android_build, snapshots, ios_dir, output, head_ref="HEAD"
     shutil.copytree(snapshots, staged_snapshots)
     shutil.copytree(ios_dir, staged_ios)
     original_failures = android_build / "paparazzi/failures"
-    if original_failures.is_dir():
-        shutil.copytree(original_failures, failures, dirs_exist_ok=True)
+    copy_paparazzi_failures(original_failures, failures)
 
     for platform, directory in (("android", ANDROID), ("ios", IOS)):
         base_paths = reference_paths(base_ref, directory)
@@ -74,7 +83,7 @@ def prepare(base_ref, android_build, snapshots, ios_dir, output, head_ref="HEAD"
                 expected = staged_snapshots / "images" / f"{name}.png"
                 actual = failures / f"{name}.png"
                 diff = failures / f"delta-{name}.png"
-                rendered = original_failures / f"{name}.png"
+                rendered = next(original_failures.rglob(f"{name}.png"), None)
             else:
                 expected = staged_ios / f"{name}-expected.png"
                 actual = staged_ios / f"{name}.png"
@@ -91,7 +100,7 @@ def prepare(base_ref, android_build, snapshots, ios_dir, output, head_ref="HEAD"
             if old is not None and new is not None and same_pixels(old_path, new_path):
                 continue
             if new is not None:
-                if rendered.is_file():
+                if rendered is not None and rendered.is_file():
                     shutil.copyfile(rendered, actual)
                 else:
                     actual.write_bytes(new)
