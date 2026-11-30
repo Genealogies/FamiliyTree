@@ -128,6 +128,20 @@ class PrepareScreenshotReportTests(unittest.TestCase):
             with Image.open(self.output / path) as image:
                 self.assertEqual(image.getpixel((0, 0)), (0, 128, 0))
 
+    def test_nested_paparazzi_failures_are_staged_at_reporter_root(self):
+        base = self.commit()
+        nested_failures = self.failures / "debug"
+        nested_failures.mkdir()
+        self.image(nested_failures / "com.example_ScreenshotTest_familyTree.png", "green")
+        self.image(nested_failures / "delta-com.example_ScreenshotTest_familyTree.png", "red")
+
+        self.prepare(base)
+
+        staged = self.output / "android-build/paparazzi/failures"
+        self.assertTrue((staged / "com.example_ScreenshotTest_familyTree.png").is_file())
+        self.assertTrue((staged / "delta-com.example_ScreenshotTest_familyTree.png").is_file())
+        self.assertFalse((staged / "debug").exists())
+
     def test_metadata_only_changes_do_not_create_visual_reports(self):
         self.image(self.ios / "screen.png", "white")
         base = self.commit()
