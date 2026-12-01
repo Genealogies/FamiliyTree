@@ -13,7 +13,11 @@ import com.hannes.familytree.members.saveGenealogy
 import androidx.compose.material3.Text
 
 @Composable
-fun App(initialRoute: Route = Route.Login, persistMembers: Boolean = true) {
+fun App(
+    initialRoute: Route = Route.Login,
+    persistMembers: Boolean = true,
+    onCheckForUpdates: (() -> Unit)? = null
+) {
     MaterialTheme {
         val storage = rememberMemberStorage()
         val loadedData = remember {
@@ -64,6 +68,7 @@ fun App(initialRoute: Route = Route.Login, persistMembers: Boolean = true) {
                 returnToListing = currentListing,
                 importedGraph = importedGraph,
                 onGraphImported = { importedGraph = it },
+                onCheckForUpdates = onCheckForUpdates,
                 onLogout = {
                     isLoggedIn = false
                     currentRoute = Route.Login

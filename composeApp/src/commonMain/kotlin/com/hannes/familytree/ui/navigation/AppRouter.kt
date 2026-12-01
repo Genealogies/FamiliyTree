@@ -21,7 +21,8 @@ fun AppRouter(
     onSaveData: (GenealogyData) -> Unit,
     importedGraph: FamilyGraph? = null,
     onGraphImported: (FamilyGraph) -> Unit = {},
-    returnToListing: Route.Listing = Route.Members
+    returnToListing: Route.Listing = Route.Members,
+    onCheckForUpdates: (() -> Unit)? = null
 ) {
     when (route) {
         is Route.Listing -> MembersScreen(
@@ -39,6 +40,7 @@ fun AppRouter(
             onOpenSettings = { onNavigate(Route.Settings) },
             onOpenFamilyTree = { onNavigate(Route.FamilyTree) },
             onLogout = onLogout,
+            onCheckForUpdates = onCheckForUpdates,
             onGraphImported = {
                 onGraphImported(it)
                 onNavigate(Route.FamilyTree)
@@ -125,6 +127,7 @@ fun AppRouter(
             onOpenSettings = { onNavigate(Route.Settings) },
             onOpenFamilyTree = { onNavigate(Route.FamilyTree) },
             onLogout = onLogout,
+            onCheckForUpdates = onCheckForUpdates,
             onGraphImported = {
                 onGraphImported(it)
                 onNavigate(Route.FamilyTree)

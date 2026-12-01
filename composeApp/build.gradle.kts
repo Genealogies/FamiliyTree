@@ -3,12 +3,32 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
 plugins {
-    kotlin("multiplatform") version "2.0.21"
-    kotlin("plugin.serialization") version "2.0.21"
+    kotlin("multiplatform") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     id("com.android.application") version "9.1.1"
     id("org.jetbrains.compose") version "1.7.1"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
     id("app.cash.paparazzi") version "2.0.0-alpha05"
+}
+
+val releaseVersion = providers.gradleProperty("releaseVersion").getOrElse("1.0.0")
+require(Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)").matches(releaseVersion)) {
+    "releaseVersion must be MAJOR.MINOR.PATCH, for example 1.2.3"
+}
+val versionParts = releaseVersion.split(".").map { it.toInt() }
+require(versionParts[0] in 0..2099 && versionParts[1] in 0..999 && versionParts[2] in 0..999) {
+    "Version components must be in ranges 0..2099, 0..999, 0..999"
+}
+val releaseVersionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
+require(releaseVersionCode > 0) { "releaseVersion must be greater than 0.0.0" }
+val releaseStorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD")
+val releaseSigningConfigured = listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { it.isPresent }
+require(releaseSigningConfigured ||
+    listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword).none { it.isPresent }) {
+    "Set all three Android signing environment variables or none of them"
 }
 
 kotlin {
@@ -49,6 +69,8 @@ kotlin {
         val androidMain by getting {
             dependencies {
                 implementation("androidx.activity:activity-compose:1.9.2")
+                implementation("com.github.hannesa2:githubAppUpdate:2.5")
+                implementation("androidx.appcompat:appcompat:1.8.0")
             }
         }
 
@@ -87,20 +109,38 @@ tasks.withType<Test>().configureEach {
 
 android {
     namespace = "com.hannes.familytree"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.hannes.familytree"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = releaseVersionCode
+        versionName = releaseVersion
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"Genealogies/FamiliyTree\"")
+    }
+
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = rootProject.file("signing/release.keystore")
+                storePassword = releaseStorePassword.get()
+                keyAlias = releaseKeyAlias.get()
+                keyPassword = releaseKeyPassword.get()
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (releaseSigningConfigured) signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {

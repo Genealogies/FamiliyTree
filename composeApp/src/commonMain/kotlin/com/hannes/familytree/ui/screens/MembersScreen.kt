@@ -24,7 +24,8 @@ fun MembersScreen(
     onOpenFamilyTree: () -> Unit,
     onLogout: () -> Unit,
     onGraphImported: (FamilyGraph) -> Unit,
-    groupFilter: Int? = null
+    groupFilter: Int? = null,
+    onCheckForUpdates: (() -> Unit)? = null
 ) {
     val listings = listOf(Route.Members, Route.FamilyGroup, Route.Trees)
     var menuExpanded by remember { mutableStateOf(false) }
@@ -84,6 +85,15 @@ fun MembersScreen(
                                     onOpenSettings()
                                 }
                             )
+                            if (onCheckForUpdates != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Check for updates") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onCheckForUpdates()
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Logout") },
                                 onClick = {

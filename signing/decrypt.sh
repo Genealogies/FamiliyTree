@@ -3,7 +3,6 @@
 files=(
    "release.keystore"
    "debug.keystore"
-   "../app/google-services.json"
    "Surveilance-playstore.json"
    "keystore.properties"
 )

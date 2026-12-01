@@ -2,6 +2,11 @@ name: Release builds
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Android version for branch builds (MAJOR.MINOR.PATCH); tags use their own version'
+        default: '1.0.0'
+        required: true
   push:
     tags:
       - 'v*'
@@ -18,6 +23,8 @@ jobs:
     name: Android release APK
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,19 +33,74 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Decrypt keystore
+        run: ./signing/decrypt.sh
+        env:
+          CRYPT_PASS: ${{ secrets.CRYPT_PASS }}
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build unsigned release APK
-        run: ./gradlew :composeApp:assembleRelease --stacktrace
-      - name: Upload unsigned release APK
+      - name: Determine Android version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$INPUT_VERSION"
+          fi
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Use a stable version MAJOR.MINOR.PATCH or tag vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Decrypt release keystore
+        env:
+          KEYSTORE_PASSPHRASE: ${{ secrets.ANDROID_KEYSTORE_PASSPHRASE }}
+        run: |
+          test -n "$KEYSTORE_PASSPHRASE" || { echo "::error::Missing ANDROID_KEYSTORE_PASSPHRASE"; exit 1; }
+          printf '%s' "$KEYSTORE_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --output signing/release.keystore --decrypt signing/release.keystore.enc
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "$(printenv "$name")" ]]; then
+              echo "::error::Missing $name"
+              exit 1
+            fi
+          done
+          ./gradlew :composeApp:assembleRelease -PreleaseVersion="$RELEASE_VERSION" --stacktrace
+          mkdir -p build/release
+          cp composeApp/build/outputs/apk/release/composeApp-release.apk build/release/FamilyTree-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose build/release/FamilyTree-release.apk
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-release-unsigned
-          path: composeApp/build/outputs/apk/release/*-unsigned.apk
+          name: android-release
+          path: build/release/FamilyTree-release.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish Android GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" build/release/FamilyTree-release.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" build/release/FamilyTree-release.apk \
+              --verify-tag --generate-notes --title "FamilyTree $GITHUB_REF_NAME"
+          fi
+      - name: Remove decrypted keystore
+        if: always()
+        run: rm -f signing/release.keystore
+      - name: cleanup
+        run: ./signing/cleanup.sh
 
   ios:
     name: iOS unsigned device archive
@@ -52,6 +114,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Decrypt keystore
+        run: ./signing/decrypt.sh
+        env:
+          CRYPT_PASS: ${{ secrets.CRYPT_PASS }}
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '27.0'
@@ -80,3 +146,5 @@ jobs:
           path: build/release/FamilyTree.xcarchive.zip
           if-no-files-found: error
           retention-days: 30
+      - name: cleanup
+        run: ./signing/cleanup.sh
