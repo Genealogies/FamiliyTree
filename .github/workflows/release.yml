@@ -1,0 +1,82 @@
+name: Release builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android release APK
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build unsigned release APK
+        run: ./gradlew :composeApp:assembleRelease --stacktrace
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-unsigned
+          path: composeApp/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: iOS unsigned device archive
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Archive unsigned iOS device app
+        run: |
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-release \
+            -archivePath build/release/FamilyTree.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+      - name: Package iOS archive
+        run: |
+          test -d build/release/FamilyTree.xcarchive/Products/Applications/iosApp.app
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/release/FamilyTree.xcarchive \
+            build/release/FamilyTree.xcarchive.zip
+      - name: Upload unsigned iOS archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-unsigned
+          path: build/release/FamilyTree.xcarchive.zip
+          if-no-files-found: error
+          retention-days: 30
