@@ -1,6 +1,8 @@
 package com.hannes.familytree.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -145,9 +147,7 @@ fun TreeEditScreen(
             val candidates = data.members.filter {
                 draft.familyGroupId == null || draft.familyGroupId in it.familyGroupIds
             }
-            ChoiceField("Select Root", draft.rootId?.toString().orEmpty(),
-                listOf("" to "Select Root") + candidates.map { it.id.toString() to it.displayName }
-            ) { draft = draft.copy(rootId = it.toIntOrNull()) }
+            RootChoiceField(draft.rootId, candidates) { draft = draft.copy(rootId = it) }
         }
         TreeSettings.sections.getValue(section).forEach { field ->
             val value = TreeSettings.value(draft, field.key)
@@ -164,6 +164,7 @@ fun TreeEditScreen(
                 else -> EditField(field.label, value, onChange = update)
             }
         }
+
         if (section == "Visibility Setting") Text("\"-1\" is for unlimited generations.")
         if (section == "General Setting") {
             Text("Style 1, Style 4 and Style 5 support separate children for each spouse.",
@@ -177,5 +178,78 @@ fun TreeEditScreen(
         Button(onClick = { navigate(onView) }, enabled = data.trees.any { it.id == tree.id }) {
             Text("View Tree")
         }
+    }
+}
+
+@Composable
+private fun RootChoiceField(
+    selectedId: Int?,
+    candidates: List<Member>,
+    onChange: (Int?) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val sortedCandidates = remember(candidates) {
+        candidates.sortedWith(compareBy<Member> { it.displayName.lowercase() }.thenBy { it.id })
+    }
+    val filteredCandidates = sortedCandidates.filter {
+        it.displayName.contains(query, ignoreCase = true)
+    }
+
+    Text("Select Root", style = MaterialTheme.typography.labelLarge)
+    OutlinedButton(onClick = {
+        query = ""
+        open = true
+    }, modifier = Modifier.fillMaxWidth()) {
+        Text(candidates.firstOrNull { it.id == selectedId }?.displayName ?: "Select Root")
+    }
+
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Select Root") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("Search names") },
+                        supportingText = { Text("Matches anywhere in the name, ignoring case") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("${filteredCandidates.size} results", style = MaterialTheme.typography.bodySmall)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                    ) {
+                        item {
+                            TextButton(
+                                onClick = {
+                                    onChange(null)
+                                    open = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("No root selected", modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                        items(filteredCandidates, key = { it.id }) { member ->
+                            TextButton(
+                                onClick = {
+                                    onChange(member.id)
+                                    open = false
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(member.displayName, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text("Close") }
+            }
+        )
     }
 }
