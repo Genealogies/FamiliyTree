@@ -8,12 +8,62 @@ Download the artifacts from the workflow run's **Artifacts** section:
 
 | Artifact | Contents | Usage |
 |---|---|---|
-| `android-release-unsigned` | Unsigned release APK | Sign with your Android release key before installing or distributing. |
+| `android-release` | Signed `FamilyTree-release.apk` | Install directly, or update an installation signed with the same key. |
 | `ios-release-unsigned` | `FamilyTree.xcarchive.zip` for physical iOS devices (arm64) | Extract and sign/export with your Apple certificates and provisioning profile before installing or distributing. Not a simulator app or an installable IPA. |
 
 Artifacts are retained for 30 days. The iOS archive is zipped before upload to
 preserve bundle permissions and symlinks. No signing secrets are needed for these
-builds, and nothing is published to GitHub Releases, Google Play, or App Store
-Connect. Tags do not change app version numbers; update the Android and Xcode
-version settings before tagging a release. This workflow builds artifacts only;
-the separate **Build and test** workflow performs PR verification.
+builds on iOS. Android signing requires the secrets below. Tag builds also publish
+the signed Android APK to a GitHub Release; branch builds only upload artifacts.
+Nothing is published to Google Play or App Store Connect. The separate **Build
+and test** workflow performs PR verification.
+
+## Android signing and updates
+
+The workflow decrypts the tracked `signing/release.keystore.enc` (GPG symmetric
+encryption) to `signing/release.keystore`, then removes the decrypted file even
+when the build fails. Never commit the decrypted keystore or its passwords.
+Configure these repository Actions secrets:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_PASSPHRASE` | Passphrase for the encrypted GPG file |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Signing key alias |
+| `ANDROID_KEY_PASSWORD` | Signing key password |
+
+Use stable tags `vMAJOR.MINOR.PATCH`, for example `v1.2.3`. Android's version name
+is derived from the tag and its version code is `major * 1000000 + minor * 1000 +
+patch`. Major is limited to 0..2099, minor and patch to 0..999; `0.0.0` is not
+allowed. Increase the version for every update. Manual branch builds use the
+workflow's `version` input. Xcode version settings remain unchanged.
+
+Android checks public releases in `Genealogies/FamiliyTree` at launch. **Menu >
+Check for updates** forces another check and reports when no update is available.
+iOS has neither the check nor the menu item. Only stable semantic versions are
+considered, and a newer release must contain `FamilyTree-release.apk`. A download
+opens in the browser; installation remains subject to Android's confirmation and
+install-from-unknown-sources permission. Debug APKs use a different key and cannot
+be updated by release APKs without uninstalling first (which removes local data).
+
+The Android integration uses `githubAppUpdate` 2.5's `checkWithDialog` for both
+startup and manual checks, including its numeric version comparison and download
+dialog. For example, `v1.10.0` correctly succeeds `v1.9.0`; there is no app-owned
+version comparator or network client. Checks are lifecycle-bound and concurrent
+requests are prevented. No token is embedded in the app. Publish stable releases
+in increasing version order, since the library checks the first release returned
+by GitHub.
+
+The dependency requires Kotlin 2.4.21 and Android compile SDK 37 (SDK package
+`platforms;android-37.0`, build tools 37.0.0 in CI). Android's minimum and target
+SDKs remain 24 and 35, respectively.
+
+For a local signed build, set `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+and `ANDROID_KEY_PASSWORD` in the environment, provide
+`signing/release.keystore`, then run:
+
+```sh
+./gradlew :composeApp:assembleRelease -PreleaseVersion=1.2.3
+```
+
+Without signing variables, local release builds remain unsigned.

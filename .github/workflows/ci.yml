@@ -24,9 +24,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Decrypt keystore
+        run: ./signing/decrypt.sh
+        env:
+          CRYPT_PASS: ${{ secrets.CRYPT_PASS }}
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK and run unit tests
         run: ./gradlew :composeApp:assembleDebug :composeApp:verifyPaparazziDebug --stacktrace
@@ -47,6 +51,8 @@ jobs:
           name: android-debug-apk
           path: composeApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: cleanup
+        run: ./signing/cleanup.sh
 
   ios:
     name: iOS build and tests
@@ -60,6 +66,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Decrypt keystore
+        run: ./signing/decrypt.sh
+        env:
+          CRYPT_PASS: ${{ secrets.CRYPT_PASS }}
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '27.0'
@@ -140,6 +150,8 @@ jobs:
             composeApp/build/reports/tests/iosSimulatorArm64Test/
             composeApp/build/test-results/iosSimulatorArm64Test/
             build/screenshots/ios/
+      - name: cleanup
+        run: ./signing/cleanup.sh
 
   screenshot-report:
     name: Report screenshot diffs
