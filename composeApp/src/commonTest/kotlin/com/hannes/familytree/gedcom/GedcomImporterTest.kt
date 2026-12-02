@@ -66,6 +66,35 @@ class GedcomImporterTest {
         assertTrue(data.members.all { it.familyGroupIds == listOf(data.groups.single().id) })
         assertEquals(data.trees.single().id, data.groups.single().defaultTreeId)
         assertEquals("Doe Tree", data.trees.single().title)
+        assertNull(data.trees.single().rootId)
+    }
+
+    @Test
+    fun importsRootByGedcomReferenceInsteadOfLocalId() {
+        val content = sample.replace("@I3@", "@I900@")
+            .replace("0 HEAD", "0 HEAD\n1 _GT_ROOT @I900@")
+            .replace("0 TRLR", "0 @I4@ INDI\n1 NAME Other /Person/\n0 TRLR")
+        val data = GedcomImporter.importGenealogy(content, "Doe")
+        assertEquals(data.members.first { it.referenceId == "I900" }.id, data.trees.single().rootId)
+        val graph = assertNotNull(GedcomImporter.import(content, Density(1f)))
+        assertEquals(setOf("1", "2", "3"), graph.persons.keys)
+    }
+
+    @Test
+    fun rejectsInvalidOrMissingRootReferences() {
+        for (root in listOf(
+            "1 _GT_ROOT @I999@",
+            "1 _GT_ROOT invalid",
+            "1 _GT_ROOT",
+            "1 _GT_ROOT @I1@\n1 _GT_ROOT @I2@"
+        )) {
+            assertFailsWith<IllegalArgumentException>(root) {
+                GedcomImporter.importGenealogy(sample.replace("0 HEAD", "0 HEAD\n$root"), "Doe")
+            }
+            assertFailsWith<IllegalArgumentException>(root) {
+                GedcomImporter.import(sample.replace("0 HEAD", "0 HEAD\n$root"), Density(1f))
+            }
+        }
     }
 
     @Test

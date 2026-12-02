@@ -11,12 +11,14 @@ import com.hannes.familytree.members.MemberNote
 import com.hannes.familytree.members.ParentFamily
 import com.hannes.familytree.members.SpouseFamily
 import com.hannes.familytree.members.Tree
+import com.hannes.familytree.members.treeGraph
 import com.hannes.familytree.ui.tree.FamilyGraph
 import com.hannes.familytree.ui.tree.LayoutEngine
 import com.hannes.familytree.ui.tree.Person
 import com.hannes.familytree.ui.tree.Union
 import org.folg.gedcom.model.Gedcom
 import org.folg.gedcom.model.EventFact
+import org.folg.gedcom.model.GedcomTag
 import org.folg.gedcom.model.Name
 import org.folg.gedcom.parser.ModelParser
 
@@ -31,6 +33,9 @@ object GedcomImporter {
             requireNotNull(person.id) { "GEDCOM person has no reference ID" } to index + 1
         }.toMap()
         require(ids.size == people.size) { "Duplicate GEDCOM person IDs" }
+        val rootId = rootReference(gedcom)?.let {
+            requireNotNull(ids[it]) { "GEDCOM root references a missing person" }
+        }
         val families = gedcom.getFamilies()
         val members = people.map { person ->
             val referenceId = requireNotNull(person.id)
@@ -78,7 +83,7 @@ object GedcomImporter {
         return GenealogyData(
             members = members,
             groups = listOf(FamilyGroup(1, familyName, defaultTreeId = 1)),
-            trees = listOf(Tree(1, "$familyName Tree", familyGroupId = 1))
+            trees = listOf(Tree(1, "$familyName Tree", familyGroupId = 1, rootId = rootId))
         ).let { it.saveGroup(it.groups.single()) }
     }
 
@@ -100,9 +105,26 @@ object GedcomImporter {
         place = place.orEmpty()
     )
 
+    private fun rootReference(gedcom: Gedcom): String? {
+        val headerTags = (gedcom.header?.getExtension(ModelParser.MORE_TAGS_EXTENSION_KEY) as? List<*>)
+            .orEmpty().filterIsInstance<GedcomTag>()
+        val rootTags = headerTags.filter { it.tag.equals("_GT_ROOT", ignoreCase = true) }
+        require(rootTags.size <= 1) { "Duplicate GEDCOM root references" }
+        return rootTags.singleOrNull()?.let { tag ->
+            require(!tag.ref.isNullOrEmpty() && tag.value.isNullOrBlank()) {
+                "Invalid GEDCOM root reference"
+            }
+            tag.ref
+        }
+    }
+
     /** Parses GEDCOM [content] into a laid-out [FamilyGraph], or null if it has no data. */
     fun import(content: String, density: Density): FamilyGraph? {
         val gedcom = ModelParser().parseGedcom(content.lineSequence()) ?: return null
+        if (rootReference(gedcom) != null) {
+            val data = importGenealogy(content, "Imported")
+            return data.treeGraph(data.trees.single(), density)
+        }
         val graph = mapToFamilyGraph(gedcom)
         if (graph.persons.isEmpty()) return null
         LayoutEngine.calculateLayout(
