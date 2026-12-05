@@ -8,24 +8,43 @@ import com.hannes.familytree.ui.screens.LoginScreen
 import com.hannes.familytree.ui.tree.FamilyGraph
 import com.hannes.familytree.members.GenealogyData
 import com.hannes.familytree.members.rememberMemberStorage
-import com.hannes.familytree.members.loadGenealogy
+import com.hannes.familytree.members.loadOrImportGenealogy
+import com.hannes.familytree.gedcom.BundledGenealogy
 import com.hannes.familytree.members.saveGenealogy
 import androidx.compose.material3.Text
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun App(
     initialRoute: Route = Route.Members,
     persistMembers: Boolean = true,
-    onCheckForUpdates: (() -> Unit)? = null
+    onCheckForUpdates: (() -> Unit)? = null,
+    initialData: GenealogyData? = null
 ) {
     MaterialTheme {
         val storage = rememberMemberStorage()
-        val loadedData = remember {
-            runCatching {
-                if (persistMembers) storage.loadGenealogy() else GenealogyData.screenshotData()
+        val loadedData by produceState<Result<GenealogyData>?>(
+            initialValue = initialData?.let { Result.success(it) }
+        ) {
+            if (initialData == null) {
+                value = try {
+                    Result.success(
+                        if (persistMembers) storage.loadOrImportGenealogy { BundledGenealogy.load() }
+                        else BundledGenealogy.load()
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
             }
         }
-        var data by remember { mutableStateOf(loadedData.getOrNull() ?: GenealogyData()) }
+        val loaded = loadedData
+        if (loaded == null) {
+            Text("Loading genealogy...")
+            return@MaterialTheme
+        }
+        var data by remember { mutableStateOf(loaded.getOrNull() ?: GenealogyData()) }
         var isLoggedIn by remember { mutableStateOf(initialRoute != Route.Login) }
         var importedGraph by remember { mutableStateOf<FamilyGraph?>(null) }
         var currentRoute by remember { mutableStateOf(initialRoute) }
@@ -39,8 +58,8 @@ fun App(
             )
         }
 
-        if (loadedData.isFailure) {
-            Text("Could not load saved genealogy: ${loadedData.exceptionOrNull()?.message}. " +
+        if (loaded.isFailure) {
+            Text("Could not load genealogy: ${loaded.exceptionOrNull()?.message}. " +
                 "Restart the app to retry. Existing data has not been overwritten.")
         } else if (!isLoggedIn) {
             LoginScreen(

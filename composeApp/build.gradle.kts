@@ -31,6 +31,21 @@ require(releaseSigningConfigured ||
     "Set all three Android signing environment variables or none of them"
 }
 
+val bundledGedcom by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.file("data/wagham-35.ged")) {
+        into("files")
+    }
+    into(layout.buildDirectory.dir("generated/gedcomResources"))
+}
+
+compose.resources {
+    packageOfResClass = "com.hannes.familytree.resources"
+    customDirectory(
+        sourceSetName = "commonMain",
+        directoryProvider = layout.dir(bundledGedcom.map { it.destinationDir })
+    )
+}
+
 kotlin {
     jvmToolchain(17)
 
@@ -137,6 +152,7 @@ android {
     }
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
+    sourceSets["test"].resources.srcDir(rootProject.layout.projectDirectory.dir("data"))
 
     buildFeatures {
         compose = true

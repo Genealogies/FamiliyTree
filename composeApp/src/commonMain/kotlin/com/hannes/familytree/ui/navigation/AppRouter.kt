@@ -57,6 +57,7 @@ fun AppRouter(
 
         is Route.FamilyTree -> FamilyTreeScreen(
             onBack = { onNavigate(returnToListing) },
+            data = data,
             importedGraph = importedGraph
         )
 
