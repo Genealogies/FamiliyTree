@@ -22,7 +22,7 @@ fun MembersScreen(
     onOpenDetail: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFamilyTree: () -> Unit,
-    onLogout: () -> Unit,
+    onLogout: (() -> Unit)?,
     onGraphImported: (FamilyGraph) -> Unit,
     groupFilter: Int? = null,
     onCheckForUpdates: (() -> Unit)? = null
@@ -94,13 +94,15 @@ fun MembersScreen(
                                     }
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text("Logout") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onLogout()
-                                }
-                            )
+                            if (onLogout != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Logout") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onLogout()
+                                    }
+                                )
+                            }
                         }
                     }
                 }

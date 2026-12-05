@@ -10,6 +10,7 @@ import platform.Foundation.NSProcessInfo
 fun MainViewController() = ComposeUIViewController {
     val route = if (Platform.isDebugBinary) {
         when (NSProcessInfo.processInfo.environment["SCREENSHOT_ROUTE"]) {
+            "login" -> Route.Login
             "members" -> Route.Members
             "familygroup" -> Route.FamilyGroup
             "trees" -> Route.Trees
@@ -18,10 +19,14 @@ fun MainViewController() = ComposeUIViewController {
             "familygroupdetail" -> Route.Detail(1, Route.FamilyGroup)
             "treedetail" -> Route.Detail(1, Route.Trees)
             "familytree" -> Route.FamilyTree
-            else -> Route.Login
+            else -> null
         }
     } else {
-        Route.Login
+        null
     }
-    App(initialRoute = route, persistMembers = route == Route.Login)
+    if (route == null) {
+        App()
+    } else {
+        App(initialRoute = route, persistMembers = false)
+    }
 }

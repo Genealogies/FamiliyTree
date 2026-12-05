@@ -39,7 +39,7 @@ class ScreenshotTest {
     fun login() = snapshot(Route.Login)
 
     @Test
-    fun members() = snapshot(Route.Members)
+    fun members() = snapshot()
 
     @Test
     fun familyGroup() = snapshot(Route.FamilyGroup)
@@ -152,10 +152,14 @@ class ScreenshotTest {
         }
     }
 
-    private fun snapshot(route: Route) {
+    private fun snapshot(route: Route? = null) {
         paparazzi.snapshot {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
-                App(initialRoute = route, persistMembers = false)
+                if (route == null) {
+                    App(persistMembers = false)
+                } else {
+                    App(initialRoute = route, persistMembers = false)
+                }
             }
         }
     }
