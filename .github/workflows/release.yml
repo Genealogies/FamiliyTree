@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Android version for branch builds (MAJOR.MINOR.PATCH); tags use their own version'
+        description: 'Android version for branch builds (MAJOR.MINOR or MAJOR.MINOR.PATCH); tags use their own version'
         default: '1.0.0'
         required: true
   push:
@@ -43,15 +43,8 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION="$INPUT_VERSION"
-          fi
-          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Use a stable version MAJOR.MINOR.PATCH or tag [v]MAJOR.MINOR.PATCH"
-            exit 1
-          fi
+          VERSION=$(bash scripts/release-version.sh)
+          echo "Android version: $VERSION"
           echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Decrypt release keystore
         env:

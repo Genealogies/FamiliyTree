@@ -2,7 +2,7 @@
 
 Run **Actions > Release builds > Run workflow** and select the branch or tag to
 build. Pushing any tag also starts the workflow; release tags must be stable
-versions such as `v1.0.0` or `1.0.0`. The Android and iOS jobs run independently,
+versions such as `0.1` or `1.0.0`. The Android and iOS jobs run independently,
 using Release configuration.
 
 Download the artifacts from the workflow run's **Artifacts** section:
@@ -35,12 +35,15 @@ Configure these repository Actions secrets:
 | `ANDROID_KEY_ALIAS` | Signing key alias |
 | `ANDROID_KEY_PASSWORD` | Signing key password |
 
-Use stable tags `[v]MAJOR.MINOR.PATCH`, for example `v1.2.3`. Other tags start
-the workflow but fail Android version validation and are not published. Android's
-version name is derived from the tag and its version code is `major * 1000000 +
-minor * 1000 + patch`. Major is limited to 0..2099, minor and patch to 0..999;
-`0.0.0` is not allowed. Increase the version for every update. Manual branch
-builds use the workflow's `version` input. Xcode version settings remain unchanged.
+Use stable tags `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`, for example `0.1` or
+`1.2.3`; a `v` prefix is also supported. Other tags start the workflow but fail
+Android version validation and are not published. A missing patch is treated as
+zero, so tag `0.1` produces Android version `0.1.0`. Tags `0.1` and `0.1.0`
+therefore represent the same Android version and must not be used for separate
+updates. The version code is `major * 1000000 + minor * 1000 + patch`. Major is
+limited to 0..2099, minor and patch to 0..999; `0.0.0` is not allowed. Increase
+the version for every update. Manual branch builds use the workflow's `version`
+input, with the same optional patch. Xcode version settings remain unchanged.
 
 Android checks public releases in `Genealogies/FamiliyTree` at launch. **Menu >
 Check for updates** forces another check and reports when no update is available.
