@@ -14,7 +14,7 @@ Download the artifacts from the workflow run's **Artifacts** section:
 
 Artifacts are retained for 30 days. The iOS archive is zipped before upload to
 preserve bundle permissions and symlinks. No signing secrets are needed for these
-builds on iOS. Android signing requires the secrets below. When both builds
+builds on iOS, but both builds need `CRYPT_PASS` to decrypt their input files. When both builds
 succeed, tag builds also publish both files to a GitHub Release with generated
 release notes; branch builds only upload artifacts. The iOS archive is unsigned
 and is not notarized or ready to install. Nothing is published to Google Play or
@@ -23,17 +23,11 @@ verification.
 
 ## Android signing and updates
 
-The workflow decrypts the tracked `signing/release.keystore.enc` (GPG symmetric
-encryption) to `signing/release.keystore`, then removes the decrypted file even
-when the build fails. Never commit the decrypted keystore or its passwords.
-Configure these repository Actions secrets:
-
-| Secret | Value |
-|---|---|
-| `ANDROID_KEYSTORE_PASSPHRASE` | Passphrase for the encrypted GPG file |
-| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_ALIAS` | Signing key alias |
-| `ANDROID_KEY_PASSWORD` | Signing key password |
+The workflow uses the repository Actions secret `CRYPT_PASS` to decrypt
+`signing/release.keystore.enc`, `signing/keystore.properties.enc`, and the other
+build inputs. The decrypted properties file supplies `storePassword`, `keyAlias`,
+and `keyPassword` to the Android release build. The Android job removes decrypted
+files even when the build fails. Never commit decrypted files or passwords.
 
 Use stable tags `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`, for example `0.1` or
 `1.2.3`; a `v` prefix is also supported. Other tags start the workflow but fail
@@ -74,3 +68,6 @@ and `ANDROID_KEY_PASSWORD` in the environment, provide
 ```
 
 Without signing variables, local release builds remain unsigned.
+Alternatively, after decrypting the files, pass
+`-PandroidSigningProperties=signing/keystore.properties` to use the properties
+file. Environment variables take precedence over values in the file.

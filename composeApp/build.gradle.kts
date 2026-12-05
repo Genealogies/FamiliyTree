@@ -1,6 +1,7 @@
 import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+import java.util.Properties
 
 plugins {
     kotlin("multiplatform") version "2.4.21"
@@ -21,14 +22,21 @@ require(versionParts[0] in 0..2099 && versionParts[1] in 0..999 && versionParts[
 }
 val releaseVersionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
 require(releaseVersionCode > 0) { "releaseVersion must be greater than 0.0.0" }
-val releaseStorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD")
-val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS")
-val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD")
-val releaseSigningConfigured = listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
-    .all { it.isPresent }
-require(releaseSigningConfigured ||
-    listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword).none { it.isPresent }) {
-    "Set all three Android signing environment variables or none of them"
+val signingProperties = providers.gradleProperty("androidSigningProperties").orNull?.let { path ->
+    val file = rootProject.file(path)
+    require(file.isFile) { "Android signing properties file does not exist: $path" }
+    Properties().apply { file.inputStream().use { load(it) } }
+}
+val releaseStorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+    ?: signingProperties?.getProperty("storePassword")
+val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+    ?: signingProperties?.getProperty("keyAlias")
+val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+    ?: signingProperties?.getProperty("keyPassword")
+val signingValues = listOf(releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+val releaseSigningConfigured = signingValues.all { !it.isNullOrBlank() }
+require(releaseSigningConfigured || (signingProperties == null && signingValues.all { it == null })) {
+    "Set all Android signing values using environment variables or androidSigningProperties"
 }
 
 val bundledGedcom by tasks.registering(Sync::class) {
@@ -139,9 +147,9 @@ android {
         if (releaseSigningConfigured) {
             create("release") {
                 storeFile = rootProject.file("signing/release.keystore")
-                storePassword = releaseStorePassword.get()
-                keyAlias = releaseKeyAlias.get()
-                keyPassword = releaseKeyPassword.get()
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
