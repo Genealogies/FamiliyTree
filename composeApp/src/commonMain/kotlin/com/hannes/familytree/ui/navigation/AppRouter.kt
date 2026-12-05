@@ -16,7 +16,7 @@ import androidx.compose.runtime.key
 fun AppRouter(
     route: Route,
     onNavigate: (Route) -> Unit,
-    onLogout: () -> Unit,
+    onLogout: (() -> Unit)?,
     data: GenealogyData,
     onSaveData: (GenealogyData) -> Unit,
     importedGraph: FamilyGraph? = null,

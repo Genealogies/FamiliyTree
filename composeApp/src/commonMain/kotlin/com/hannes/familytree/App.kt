@@ -14,7 +14,7 @@ import androidx.compose.material3.Text
 
 @Composable
 fun App(
-    initialRoute: Route = Route.Login,
+    initialRoute: Route = Route.Members,
     persistMembers: Boolean = true,
     onCheckForUpdates: (() -> Unit)? = null
 ) {
@@ -69,10 +69,12 @@ fun App(
                 importedGraph = importedGraph,
                 onGraphImported = { importedGraph = it },
                 onCheckForUpdates = onCheckForUpdates,
-                onLogout = {
-                    isLoggedIn = false
-                    currentRoute = Route.Login
-                }
+                onLogout = if (initialRoute == Route.Login) {
+                    {
+                        isLoggedIn = false
+                        currentRoute = Route.Login
+                    }
+                } else null
             )
         }
     }

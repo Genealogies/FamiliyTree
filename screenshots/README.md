@@ -53,7 +53,9 @@ roles, remote pages, or publish/trash semantics in this local app.
 Deleting records removes related references; deleting a group does not delete
 its members or trees. Tree roots and default trees must belong to their family.
 Tabs switch between sections;
-the Menu opens Family Tree, Settings, or Logout. Import GED is available on each
+the Menu opens Family Tree or Settings. Login and Logout are currently disabled
+in normal app launches; the login screen remains available for screenshots.
+Import GED is available on each
 list and in Settings. A successful import opens Family Tree with the parsed data;
 an invalid file displays an error without replacing the existing tree.
 Android also captures each member and tree settings section. Screenshot runs
@@ -128,7 +130,7 @@ review and regenerate baselines after upgrading the CI toolchain. References
 are in `screenshots/ios`.
 
 The Debug build accepts `SCREENSHOT_ROUTE` only for screenshot capture; Release
-builds always start at Login. Capture waits for first-boot notifications to
+builds start at Members without a login prompt. Capture waits for first-boot notifications to
 expire and for identical consecutive frames. Comparison ignores per-channel
 rounding differences of up to 8/255 and the top 200px status bar band (clock,
 Wi-Fi, battery); that band is simulator chrome, not app UI, and the
