@@ -5,7 +5,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTes
 plugins {
     kotlin("multiplatform") version "2.4.21"
     kotlin("plugin.serialization") version "2.4.21"
-    id("com.android.application") version "9.1.1"
+    id("com.android.application") version "9.3.3"
     id("org.jetbrains.compose") version "1.7.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
     id("app.cash.paparazzi") version "2.0.0-alpha05"
